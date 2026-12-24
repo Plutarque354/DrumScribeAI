@@ -105,6 +105,13 @@ export type Project = {
   wave: number[];
   zones: Zone[];
   warning: string;
+  practice?: {
+    rate: number;
+    mix: number[];
+    a: number;
+    b: number;
+    loop: boolean;
+  };
 };
 export type Media = {
   file: Blob;

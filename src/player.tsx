@@ -20,7 +20,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { decode } from "./library";
-import { snap } from "./rhythm";
+import { arrange } from "./rhythm";
 const samples = [
   [1.09, 0.2],
   [0.52, 0.21],
@@ -52,11 +52,11 @@ export function useClock(
     playing = useRef<AudioBufferSourceNode[]>([]);
   const [t, time] = useState(p.position || 0),
     [on, go] = useState(false),
-    [rate, speed] = useState(1),
-    [mix, vol] = useState([0.85, 0, 0, 0, 0]),
-    [loop, loopSet] = useState(false),
-    [a, setA] = useState(0),
-    [b, setB] = useState(p.duration);
+    [rate, speed] = useState(p.practice?.rate ?? 1),
+    [mix, vol] = useState(p.practice?.mix ?? [0.85, 0, 0, 0, 0]),
+    [loop, loopSet] = useState(p.practice?.loop ?? false),
+    [a, setA] = useState(p.practice?.a ?? 0),
+    [b, setB] = useState(p.practice?.b ?? p.duration);
   const [yReady, yTick] = useState(0);
   const paths = useMemo(
     () =>
@@ -143,8 +143,22 @@ export function useClock(
   );
   const events = useMemo(
     () =>
-      p.hits
-        .map((h) => ({ ...h, qt: snap(bs, h.t).time }))
+      arrange(bs, p.hits)
+        .flatMap((voices, i) =>
+          voices.flat().flatMap((c) => {
+            const b = bs[i],
+              t = Math.max(0, b.start + c.cell * b.unit);
+            const spacing = Math.min(0.035, b.unit / (c.grace.length + 1));
+            const first = Math.max(0, t - spacing * c.grace.length);
+            return [
+              ...c.grace.map((h, j) => ({ ...h, qt: first + spacing * j })),
+              ...c.notes.map((h) => ({
+                ...h,
+                qt: first + spacing * c.grace.length,
+              })),
+            ];
+          }),
+        )
         .sort((x, y) => x.qt - y.qt),
     [bs, p.hits],
   );

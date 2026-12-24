@@ -95,6 +95,17 @@ export function guitar(p: Work) {
       const voice = new m.Voice();
       bar.addVoice(voice);
       for (const c of chords) {
+        for (const hit of c.grace) {
+          const grace = new m.Beat();
+          grace.graceType = m.GraceType.BeforeBeat;
+          grace.duration = m.Duration.Sixteenth;
+          grace.dynamics = clamp(Math.floor(hit.v / 16), 0, 7);
+          voice.addBeat(grace);
+          const note = new m.Note();
+          note.percussionArticulation = keys.indexOf(hit.k);
+          note.isGhost = !!hit.ghost;
+          grace.addNote(note);
+        }
         const beat = new m.Beat();
         voice.addBeat(beat);
         beat.duration = c.den;

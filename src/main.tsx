@@ -418,7 +418,11 @@ function App() {
     })
     .slice(0, page === 0 ? 4 : projects.length);
   const importButton = (
-    <button className="import" disabled={!!job} onClick={() => start()}>
+    <button
+      className="import"
+      disabled={!!job || !loaded}
+      onClick={() => start()}
+    >
       <Plus />
       Import
     </button>

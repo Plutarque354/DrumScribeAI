@@ -92,13 +92,17 @@ function Loaded({ p, m, save, error, reprocess }: Params & { m: Media }) {
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("pagehide", persist);
-      persist();
     };
   }, []);
   useEffect(() => {
+    const practice = { rate: c.rate, mix: c.mix, a: c.a, b: c.b, loop: c.loop };
+    if (JSON.stringify(p.practice) !== JSON.stringify(practice))
+      save({ ...p, practice, position: c.t });
+  }, [c.mix, c.rate, c.loop, c.a, c.b]);
+  useEffect(() => {
     if (!c.on && Math.abs(p.position - c.t) > 0.05)
       save({ ...p, position: c.t });
-  }, [c.on]);
+  }, [c.on, c.on ? -1 : c.t]);
   const keys = useMemo(
     () => [...new Set([...p.kit.pads, ...p.hits.map((h) => h.k)])],
     [p.kit, p.hits],
@@ -114,7 +118,12 @@ function Loaded({ p, m, save, error, reprocess }: Params & { m: Media }) {
     const change = (forward ? after : before).current.pop();
     if (!change) return;
     (forward ? before : after).current.push(p);
-    save({ ...change, position: c.t, modified: Date.now() });
+    save({
+      ...change,
+      practice: p.practice,
+      position: c.t,
+      modified: Date.now(),
+    });
     select([]);
   };
   function update(ids: string[], f: (h: Hit) => Partial<Hit>) {
@@ -216,14 +225,27 @@ function Loaded({ p, m, save, error, reprocess }: Params & { m: Media }) {
     },
     close = () => show("");
   const uncertain = useMemo(() => p.hits.filter((h) => h.conf < 0.6), [p.hits]);
+  const graceIds = useMemo(() => {
+    const seen = new Set<string>(),
+      ids = new Set<string>();
+    for (let i = p.hits.length - 1; i >= 0; i--) {
+      const h = p.hits[i],
+        id = h.k + "-" + snap(bs, h.t).time;
+      if (seen.has(id)) ids.add(h.id);
+      seen.add(id);
+    }
+    return ids;
+  }, [p.hits, bs]);
   const candidates =
-    filter === "Uncertain"
-      ? uncertain
-      : filter === "Video changes"
-        ? p.hits.filter((h) => h.source === "vision")
-        : filter === "Off grid"
-          ? p.hits.filter((h) => Math.abs(snap(bs, h.t).time - h.t) > 0.042)
-          : p.hits;
+    filter === "Grace notes"
+      ? p.hits.filter((h) => graceIds.has(h.id))
+      : filter === "Uncertain"
+        ? uncertain
+        : filter === "Video changes"
+          ? p.hits.filter((h) => h.source === "vision")
+          : filter === "Off grid"
+            ? p.hits.filter((h) => Math.abs(snap(bs, h.t).time - h.t) > 0.042)
+            : p.hits;
   const scoreProps = {
     bs,
     hits: p.hits,
@@ -636,14 +658,21 @@ function Loaded({ p, m, save, error, reprocess }: Params & { m: Media }) {
       {modal === "review" && (
         <Modal title="Review detected hits" close={close}>
           <select value={filter} onChange={(e) => filterSet(e.target.value)}>
-            {["All hits", "Uncertain", "Off grid", "Video changes"].map((x) => (
+            {[
+              "All hits",
+              "Uncertain",
+              "Off grid",
+              "Grace notes",
+              "Video changes",
+            ].map((x) => (
               <option key={x}>{x}</option>
             ))}
           </select>
           <small>
             Confidence is a relative score. Amber marks scores below 60%.
             Off-grid hits sit over 42 ms from the nearest grid point. Choose a
-            hit to edit it.
+            hit to edit it. Repeated strokes on one pad within a grid cell are
+            grouped as grace notes.
           </small>
           <div className="reviewList">
             {candidates.length === 0 && <p>No hits match this filter.</p>}

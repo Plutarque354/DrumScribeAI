@@ -2,6 +2,8 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Stave,
   StaveNote,
+  GraceNote,
+  GraceNoteGroup,
   Renderer,
   Voice,
   Beam,
@@ -95,6 +97,17 @@ const BarStaff = memo(function BarStaff({
             stemDirection: v ? -1 : 1,
             clef: "treble",
           });
+          if (c.grace.length) {
+            const graces = c.grace.map(
+              (h) =>
+                new GraceNote({
+                  keys: [ins(h.k)[4]],
+                  duration: "16",
+                  slash: true,
+                }),
+            );
+            n.addModifier(new GraceNoteGroup(graces, false));
+          }
           if (c.notes.some((h) => h.ghost)) Parenthesis.buildAndAttach([n]);
           if (c.notes.some((h) => h.accent))
             n.addModifier(
@@ -149,6 +162,13 @@ const BarStaff = memo(function BarStaff({
       for (const { c, n } of plot) {
         const x = n.getAbsoluteX() + 5;
         xy.set(c.cell, x);
+        c.grace.forEach((h, i) =>
+          spots.push({
+            h,
+            x: x - 12 * (c.grace.length - i),
+            y: n.getYs()[0] ?? 90,
+          }),
+        );
         c.notes.forEach((h, i) => spots.push({ h, x, y: n.getYs()[i] ?? 90 }));
       }
       xy.set(b.cells, width);
@@ -255,11 +275,35 @@ const BarStaff = memo(function BarStaff({
 });
 export function Score(props: Props) {
   const { bs, hits, t, selected, pick, seek, follow } = props;
+  const [columns, changeColumns] = useState(3);
+  useEffect(() => {
+    const resize = () =>
+      changeColumns(
+        window.matchMedia("print").matches
+          ? 2
+          : innerWidth >= 1500
+            ? 4
+            : innerWidth <= 610
+              ? 1
+              : innerWidth <= 1100
+                ? 2
+                : 3,
+      );
+    resize();
+    window.addEventListener("resize", resize);
+    const printing = () => changeColumns(2);
+    window.addEventListener("beforeprint", printing);
+    window.addEventListener("afterprint", resize);
+    return () => {
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("beforeprint", printing);
+      window.removeEventListener("afterprint", resize);
+    };
+  }, []);
   const data = useMemo(() => arrange(bs, hits), [bs, hits]),
     current = locate(bs, t),
     container = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!follow) return;
     const box = container.current,
       el = box?.children[current] as HTMLElement;
     if (
@@ -278,7 +322,9 @@ export function Score(props: Props) {
           b={b}
           chords={data[i]}
           t={i === current ? t : -1}
-          show={i % 3 === 0 || bs[i - 1]?.meter !== b.meter}
+          show={
+            i % columns === 0 || bs[i - 1]?.n !== b.n || bs[i - 1]?.d !== b.d
+          }
           tempo={!i || bs[i - 1].bpm !== b.bpm}
           selected={selected}
           pick={pick}
@@ -306,7 +352,7 @@ export function Roll({
   const i = locate(bs, t),
     [j, choose] = useState(i);
   useEffect(() => {
-    if (follow) choose(i);
+    choose(i);
   }, [i, follow]);
   const index = Math.min(j, bs.length - 1),
     b = bs[index],

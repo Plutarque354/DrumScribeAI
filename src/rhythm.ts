@@ -155,7 +155,7 @@ export function estimate(hits: Hit[], duration: number): MapInfo {
         m.changes.push({ bar, bpm: b, meter });
       }
     }
-    start += width;
+    start += ((((n * 4) / d) * 60) / b) * 4;
   }
   return m;
 }
@@ -168,7 +168,9 @@ export function bars(map: MapInfo, duration: number) {
   const push = (offset: number, index: number, partial?: number) => {
     const [n, d] = meter.split("/").map(Number);
     const beats = partial ?? (n * 4) / d;
-    const grid = !Number.isInteger(beats * map.grid) ? map.grid * 2 : map.grid;
+    let grid = map.grid;
+    // Keep whole tuplet groups when a pickup ends on a sixteenth or eighth.
+    while (!Number.isInteger(beats * grid) && grid < 64) grid *= 2;
     const unit = 60 / bpm / grid,
       cells = Math.round(beats * grid);
     bs.push({
@@ -179,8 +181,8 @@ export function bars(map: MapInfo, duration: number) {
       end: offset + unit * cells,
       unit,
       cells,
-      n: partial ? Math.round(partial * 8) : n,
-      d: partial ? 32 : d,
+      n: partial ? Math.round(partial * 4) : n,
+      d: partial ? 16 : d,
       grid,
     });
   };
@@ -228,6 +230,7 @@ export type Chord = {
   num: number;
   inTime: number;
   notes: Hit[];
+  grace: Hit[];
 };
 export function arrange(bs: Bar[], hits: Hit[]) {
   const placed = bs.map(() => new Map<number, Hit[]>());
@@ -251,7 +254,14 @@ export function arrange(bs: Bar[], hits: Hit[]) {
       while (group % 2 === 0) group /= 2;
       const inTime = group === 1 ? 1 : group === 3 ? 2 : 4;
       for (let cell = 0; cell < b.cells;) {
-        const notes = events.get(cell) || [];
+        const strokes = (events.get(cell) || [])
+          .slice()
+          .sort((x, y) => x.t - y.t);
+        // Preserve repeated strokes squeezed into one grid cell as grace notes.
+        const grace = strokes.filter((h, i) =>
+          strokes.some((later, j) => j > i && later.k === h.k),
+        );
+        const notes = strokes.filter((h) => !grace.includes(h));
         const max = Math.min(
           b.cells - cell,
           b.grid - (cell % b.grid),
@@ -272,6 +282,7 @@ export function arrange(bs: Bar[], hits: Hit[]) {
           num: group,
           inTime,
           notes,
+          grace,
         });
         cell += len;
       }

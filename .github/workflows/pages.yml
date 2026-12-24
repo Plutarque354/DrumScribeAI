@@ -22,7 +22,13 @@ jobs:
       - run: npm ci
       - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
       - run: npm run build
-      - run: npm test
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r engine/test-requirements.txt
+      - run: SAMPLE_DIR="$RUNNER_TEMP/exports" npm test
+      - run: python tests/inspect_exports.py "$RUNNER_TEMP/exports"
+      - run: python tests/test_engine.py -v
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

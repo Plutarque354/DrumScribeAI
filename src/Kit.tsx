@@ -113,7 +113,9 @@ export function Kit({
             baseFrequency=".68"
             numOctaves="3"
             stitchTiles="stitch"
+            result="noise"
           />
+          <feComposite in="noise" in2="SourceGraphic" operator="in" />
         </filter>
         <filter id="shadow" x="-30%" y="-30%" width="170%" height="185%">
           <feDropShadow dx="0" dy="9" stdDeviation="7" floodOpacity=".65" />

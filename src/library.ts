@@ -233,6 +233,7 @@ export async function transcribe(
     source: previous?.source || file.name,
     created: previous?.created || now,
     modified: now,
+    practice: previous?.stems === !!m.drums ? previous?.practice : undefined,
     folder: previous?.folder || "",
     favorite: previous?.favorite || false,
     duration: audio.duration,
@@ -294,6 +295,29 @@ export async function restore(file: Blob) {
     !z.file ||
     !p?.map ||
     !Array.isArray(p.hits) ||
+    !Array.isArray(p.wave) ||
+    !p.wave.every(Number.isFinite) ||
+    !Array.isArray(p.kit?.pads) ||
+    !p.kit.pads.length ||
+    !p.kit.pads.every((k) => ins(k)[0] === k) ||
+    !Array.isArray(p.map.changes) ||
+    !Array.isArray(p.zones) ||
+    ![p.title, p.source, p.artist, p.folder, p.youtube, p.cover].every(
+      (x) => typeof x === "string",
+    ) ||
+    !Number.isFinite(p.position) ||
+    p.position < 0 ||
+    p.position > p.duration + 0.01 ||
+    (p.practice &&
+      (!Array.isArray(p.practice.mix) ||
+        p.practice.mix.length !== 5 ||
+        !p.practice.mix.every((v) => Number.isFinite(v) && v >= 0 && v <= 1) ||
+        ![0.25, 0.5, 0.75, 1, 1.25, 1.5].includes(p.practice.rate) ||
+        !Number.isFinite(p.practice.a) ||
+        !Number.isFinite(p.practice.b) ||
+        p.practice.a < 0 ||
+        p.practice.a >= p.practice.b ||
+        p.practice.b > p.duration + 0.01)) ||
     !Number.isFinite(p.duration) ||
     p.duration <= 0 ||
     p.duration > 86400 ||
@@ -308,7 +332,15 @@ export async function restore(file: Blob) {
         c.bpm >= 20 &&
         c.bpm <= 400,
     ) ||
-    p.hits.some((h) => !Number.isFinite(h.t) || ins(h.k)[0] !== h.k)
+    p.hits.some(
+      (h) =>
+        !Number.isFinite(h.t) ||
+        !Number.isFinite(h.v) ||
+        h.v < 1 ||
+        h.v > 127 ||
+        !Number.isFinite(h.conf) ||
+        ins(h.k)[0] !== h.k,
+    )
   )
     throw Error("This is not a supported DrumScribe project backup.");
   if (p.youtube && !/^[\w-]{11}$/.test(p.youtube))

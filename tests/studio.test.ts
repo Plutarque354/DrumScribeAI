@@ -153,3 +153,29 @@ test("GP7 keeps tuplets, tempo, titles, accents, ghost notes and odd meters", ()
   ])
     assert.ok(x.includes(tag), tag);
 });
+test("coarse grids preserve repeated strokes in GP7 and MusicXML", () => {
+  const take = { ...p, map: { ...map, grid: 1 } };
+  const packed = arrange(bars(take.map, p.duration), hits).flat(2);
+  assert.ok(packed.some((c) => c.grace.length));
+  assert.equal(
+    packed.flatMap((c) => [...c.notes, ...c.grace]).length,
+    hits.length,
+  );
+  const gp = strFromU8(unzipSync(guitar(take))["Content/score.gpif"]);
+  assert.ok(gp.includes("<GraceNotes>"));
+  assert.ok(xml(take).includes('<grace slash="yes"/>'));
+});
+test("all grid options cover the exact pickup duration", () => {
+  for (const grid of Object.keys(grids).map(Number)) {
+    const pickup = bars({ ...map, grid, first: 0.105 }, p.duration);
+    assert.equal(pickup[0].bar, 0);
+    assert.ok(Math.abs(pickup[0].end - 0.105) < 1e-8);
+    for (const part of arrange(pickup, hits)[0])
+      assert.equal(
+        part
+          .reduce((d, ch) => d + ((4 / ch.den) * ch.inTime) / ch.num, 0)
+          .toFixed(6),
+        (0.25).toFixed(6),
+      );
+  }
+});

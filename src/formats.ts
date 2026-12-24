@@ -37,13 +37,24 @@ export function midi(p: Work) {
     if (!i || b.n !== bs[i - 1].n || b.d !== bs[i - 1].d)
       add(tick, 255, 88, 4, b.n, Math.log2(b.d), 24, 8);
     const unit = res / b.grid;
-    for (const c of parts[i].flat())
+    for (const c of parts[i].flat()) {
+      const start = tick + c.cell * unit;
+      const gap = Math.min(
+        res / 16,
+        Math.floor((c.len * unit) / (c.grace.length + 1)),
+      );
+      const at = Math.max(0, start - c.grace.length * gap);
+      c.grace.forEach((h, i) => {
+        add(at + i * gap, 153, gm(h.k), h.v);
+        add(at + (i + 1) * gap - 1, 137, gm(h.k), 0);
+      });
       for (const h of c.notes) {
-        const t = tick + c.cell * unit,
+        const t = at + c.grace.length * gap,
           k = gm(h.k);
         add(t, 153, k, h.v);
-        add(t + c.len * unit, 137, k, 0);
+        add(start + c.len * unit, 137, k, 0);
       }
+    }
     tick += unit * b.cells;
   });
   add(tick, 255, 47, 0);
@@ -132,6 +143,19 @@ export function xml(p: Work) {
           Math.round((b.cells * res) / b.grid) +
           "</duration></backup>";
       for (const c of chords) {
+        for (const g of c.grace) {
+          const pos = ins(g.k)[4];
+          s +=
+            '<note><grace slash="yes"/><unpitched><display-step>' +
+            pos[0].toUpperCase() +
+            "</display-step><display-octave>" +
+            pos[2] +
+            '</display-octave></unpitched><instrument id="P1-I' +
+            g.k +
+            '"/><voice>' +
+            (voice + 1) +
+            "</voice><type>16th</type></note>";
+        }
         const type = (
           {
             4: "quarter",
