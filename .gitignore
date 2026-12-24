@@ -18,3 +18,4 @@ benchmark-data/
 .DS_Store
 .openai/
 
+!public/studio-take.mp3
